@@ -3,13 +3,13 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use App\Http\Services\WhatsAppService;
-use App\Http\Services\SocioledgerService;
+use App\Services\WhatsAppService;
+use App\Services\SocioledgerService;
 
 class BotController extends Controller
 {
     //
-    public function index(Request $request, WhatsAppService $whatsappService, SocioledgerServi $socioledgerService)
+    public function index(Request $request, WhatsAppService $whatsappService, SocioledgerService $socioledgerService)
     {
         $phone = $request->input('phone');
         $message = $request->input('message');
