@@ -3,6 +3,9 @@
 namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use Hypersender\Events\Whatsapp\MessageAny;
+use App\Listeners\WhatsAppMessageListener;
+use Illuminate\Support\Facades\Event;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -19,6 +22,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        //WhatsApp Bootstrap
+        Event::listen(
+            MessageAny::class,
+            [WhatsAppMessageListener::class, 'handle']
+        );
     }
 }
