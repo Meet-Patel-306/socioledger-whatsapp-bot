@@ -28,5 +28,6 @@ class WhatsAppMessageListener
         Log::info('WhatsApp webhook received', [
             'payload' => $payload
         ]);
+        dd($payload);
     }
 }
