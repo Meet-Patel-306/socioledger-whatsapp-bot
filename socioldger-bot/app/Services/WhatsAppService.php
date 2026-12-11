@@ -5,7 +5,9 @@ namespace App\Services;
 use Hypersender\Hypersender;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class WhatsAppService
 {
@@ -28,7 +30,7 @@ class WhatsAppService
     public function WelcomeMsg(string $phone)
     {
         $shop_name = env("SHOP_NAME");
-        $msg = "Welcome to *{$shop_name}*!\nThank you for contacting us.\nHow can we help you today?\n1. Items List\n2. Download Bill\n3. My Orders\n4. Contact Support\nPlease reply with 1, 2, 3 or 4.";
+        $msg = "Welcome to *{$shop_name}*!\nThank you for contacting us.\nHow can we help you today?\n1. Items List\n2. My Buy Items\n3. Download Bill\n4. Contact Support\nPlease reply with 1, 2, 3 or 4.";
         return $this->sendMsg($phone, $msg);
     }
     public function ItemListMsg(Request $request)
@@ -57,6 +59,115 @@ class WhatsAppService
                 $msg .= "   Availability: Please Contact Us\n";
             }
         }
+        return $this->sendMsg($phone, $msg);
+    }
+    public function BuyItemsList(Request $request)
+    {
+        $data = $request->input("data", []);
+        $phone = $request->input("phone");
+        $msg = "Your Buy Items(Jewellary):\n";
+        if (empty($data)) {
+            return $this->sendMsg($phone, "Sorry, no items buy by you.");
+        }
+        $items = $data["data"];
+        foreach ($items as $index => $item) {
+            $no = $index + 1;
+
+            $number = $item['number'] ?? 'N/A';
+            $date = $item['date'] ?? 'N/A';
+            $from = $item['from_ledger'] ?? 'N/A';
+            $mobile = $item['mobile_no'] ?? 'Not Available';
+            $delivery = $item['delivery_mode'] ?? 'N/A';
+
+            $amount = $item['total_amount'] ?? 0;
+            $grossWeight = $item['total_gross_weight'] ?? 0;
+            $netWeight = $item['total_net_weight'] ?? 0;
+            $fineWeight = $item['total_fine_weight'] ?? 0;
+
+            $pcs = $item['total_item_pcs'] ?? 0;
+            $goodsPcs = $item['total_goods_pcs'] ?? 0;
+
+            $msg .= "\n*{$no}. {$number}*\n";
+            $msg .= "   Date: {$date}\n";
+            $msg .= "   From: {$from}\n";
+            $msg .= "   Mobile: {$mobile}\n";
+            $msg .= "   Delivery: {$delivery}\n";
+
+            $msg .= "   Amount: ₹{$amount}\n";
+            $msg .= "   Gross Weight: {$grossWeight} g\n";
+            $msg .= "   Net Weight: {$netWeight} g\n";
+            $msg .= "   Fine Weight: {$fineWeight} g\n";
+
+            $msg .= "   Item Pcs: {$pcs}\n";
+            $msg .= "   Goods Pcs: {$goodsPcs}\n";
+        }
+        return $this->sendMsg($phone, $msg);
+    }
+    public function BuyItemBill(Request $request)
+    {
+        $data = $request->input("data", []);
+        $phone = $request->input("phone");
+        $item_no = $request->input("item_no", "");
+        $msg = "Your Buy Items(Jewellary):\n";
+        if (empty($data) || empty($item_no)) {
+            return $this->sendMsg($phone, "Sorry, no items buy by you or Your item no wrong.");
+        }
+        $items = $data["data"];
+        $bill_item = null;
+        foreach ($items as $item) {
+            $number = $item['number'] ?? 'N/A';
+            if ($number === $item_no) {
+                $bill_item = $item;
+                break;
+            }
+        }
+        if (!$bill_item) {
+            return $this->sendMsg(
+                $phone,
+                "Sorry, invoice number {$item_no} was not found."
+            );
+        }
+        $number = $bill_item['number'] ?? 'N/A';
+        $date = $bill_item['date'] ?? 'N/A';
+        $from = $bill_item['from_ledger'] ?? 'N/A';
+        $mobile = $bill_item['mobile_no'] ?? 'Not Available';
+        $delivery = $bill_item['delivery_mode'] ?? 'N/A';
+
+        $amount = $bill_item['total_amount'] ?? 0;
+        $grossWeight = $bill_item['total_gross_weight'] ?? 0;
+        $netWeight = $bill_item['total_net_weight'] ?? 0;
+        $fineWeight = $bill_item['total_fine_weight'] ?? 0;
+
+        $pcs = $bill_item['total_item_pcs'] ?? 0;
+        $goodsPcs = $bill_item['total_goods_pcs'] ?? 0;
+
+        $shopName = env("SHOP_NAME");
+
+        $pdf = Pdf::loadView('invoices.buy-item', compact(
+            "shopName",
+            "number",
+            "date",
+            "from",
+            "mobile",
+            "delivery",
+            "amount",
+            "grossWeight",
+            "netWeight",
+            "fineWeight",
+            "pcs",
+            "goodsPcs"
+        ));
+        $pdf->setPaper('A4', 'portrait');
+        $filename = 'buy-item-' . Str::uuid() . '.pdf';
+        $path = 'invoices/' . $filename;
+        $downloadUrl = Storage::disk('public')->url($path);
+
+        $msg = "Hello! Your Buy Items(Jewellery) invoice is ready.\n\n";
+        $msg .= "*Invoice No:* {$number}\n";
+        $msg .= "*Date:* {$date}\n";
+        $msg .= "*Amount:* ₹{$amount}\n\n";
+        $msg .= "Download your invoice here:\n";
+        $msg .= $downloadUrl;
         return $this->sendMsg($phone, $msg);
     }
 }
