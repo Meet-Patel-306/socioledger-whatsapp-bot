@@ -16,10 +16,10 @@ class SocioledgerService
             $res = Http::withToken($authToken)->get($url);
 
             $items = $res->json();
-            return response()->json(["status" => "success", "data" => $items]);
+            return ["status" => "success", "data" => $items];
         } catch (\Exception $e) {
             Log::error("An error occurred while fetching list list from Socioledger API" . $e->getMessage());
-            return response()->json(["status" => "error", "message" => "An error occurred while fetching items list from Socioledger API"]);
+            return ["status" => "error", "message" => "An error occurred while fetching items list from Socioledger API"];
         }
     }
     public function getBuyItems(string $phone)
@@ -36,10 +36,10 @@ class SocioledgerService
                     array_push($buy_items, $sale);
                 }
             }
-            return response()->json(["status" => "success", "data" => $buy_items]);
+            return ["status" => "success", "data" => $buy_items];
         } catch (\Exception $e) {
             Log::error("An error occurred while fetching sales list from Socioledger API" . $e->getMessage());
-            return response()->json(["status" => "error", "message" => "An error occurred while fetching sales list from Socioledger API"]);
+            return ["status" => "error", "message" => "An error occurred while fetching sales list from Socioledger API"];
         }
     }
 }

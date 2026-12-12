@@ -16,27 +16,25 @@ class WhatsAppService
     {
         // Initialize the Hypersender client
         try {
-            $res = Hypersender::whatsapp()
-                ->safeSendTextMessage(
-                    chat_id: $phone . '@c.us',
-                    text: $message,
-                )->throw();
+            $res = Hypersender::whatsapp()->safeSendTextMessage(
+                chatId: $phone . '@c.us',
+                text: $message,
+            )->throw();
+
             return response()->json(["status" => "success", "message" => "Message sent successfully", "response" => $res]);
         } catch (\Exception $e) {
-            Log::error("Failed to send message: " . $e->getMessage());
+            Log::error("phone no:" . $phone . " Failed to send message: " . $e->getMessage());
             return response()->json(["status" => "error", "message" => "Failed to send message: " . $e->getMessage()]);
         }
     }
-    public function WelcomeMsg(string $phone)
+    public function welcomeMsg(string $phone)
     {
         $shop_name = env("SHOP_NAME");
         $msg = "Welcome to *{$shop_name}*!\nThank you for contacting us.\nHow can we help you today?\n1. Items List\n2. My Buy Items\n3. Download Bill\n4. Contact Support\nPlease reply with 1, 2, 3 or 4.";
         return $this->sendMsg($phone, $msg);
     }
-    public function ItemListMsg(Request $request)
+    public function itemListMsg(array $data, string $phone)
     {
-        $data = $request->input("data", []);
-        $phone = $request->input("phone");
         $msg = "Our Available Items(Jewellary):\n";
         if (empty($data)) {
             return $this->sendMsg($phone, "Sorry, no jewellery items are currently available.");
@@ -61,15 +59,13 @@ class WhatsAppService
         }
         return $this->sendMsg($phone, $msg);
     }
-    public function BuyItemsList(Request $request)
+    public function buyItemsList(array $data, string $phone)
     {
-        $data = $request->input("data", []);
-        $phone = $request->input("phone");
         $msg = "Your Buy Items(Jewellary):\n";
         if (empty($data)) {
             return $this->sendMsg($phone, "Sorry, no items buy by you.");
         }
-        $items = $data["data"];
+        $items = $data;
         foreach ($items as $index => $item) {
             $no = $index + 1;
 
@@ -103,16 +99,12 @@ class WhatsAppService
         }
         return $this->sendMsg($phone, $msg);
     }
-    public function BuyItemBill(Request $request)
+    public function buyItemBill(array $data, string $phone, string $item_no)
     {
-        $data = $request->input("data", []);
-        $phone = $request->input("phone");
-        $item_no = $request->input("item_no", "");
-        $msg = "Your Buy Items(Jewellary):\n";
         if (empty($data) || empty($item_no)) {
             return $this->sendMsg($phone, "Sorry, no items buy by you or Your item no wrong.");
         }
-        $items = $data["data"];
+        $items = $data;
         $bill_item = null;
         foreach ($items as $item) {
             $number = $item['number'] ?? 'N/A';
@@ -121,6 +113,10 @@ class WhatsAppService
                 break;
             }
         }
+        Log::info('Item details', [
+            'item_no' => $item_no,
+            'bill_item' => $bill_item,
+        ]);
         if (!$bill_item) {
             return $this->sendMsg(
                 $phone,
@@ -160,7 +156,18 @@ class WhatsAppService
         $pdf->setPaper('A4', 'portrait');
         $filename = 'buy-item-' . Str::uuid() . '.pdf';
         $path = 'invoices/' . $filename;
-        $downloadUrl = Storage::disk('public')->url($path);
+        Storage::disk('public')->put($path, $pdf->output());
+        Log::info('PDF save path', [
+            'path' => $path,
+        ]);
+
+        // Generate public download URL
+        $ngrok_tunnler_url = env("NGROK_TUNNLER_URL");
+        $downloadUrl = $ngrok_tunnler_url . "/storage/" . $path;
+
+        Log::info('PDF URL', [
+            'url' => $downloadUrl,
+        ]);
 
         $msg = "Hello! Your Buy Items(Jewellery) invoice is ready.\n\n";
         $msg .= "*Invoice No:* {$number}\n";
