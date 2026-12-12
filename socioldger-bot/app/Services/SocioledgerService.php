@@ -32,7 +32,7 @@ class SocioledgerService
             $sales = $data["data"];
             $buy_items = [];
             foreach ($sales as $sale) {
-                if (str_contains($phone, $sale["mobile_no"])) {
+                if (!empty($sale["mobile_no"]) && $sale["mobile_no"] != null && str_contains($phone, $sale["mobile_no"])) {
                     array_push($buy_items, $sale);
                 }
             }
